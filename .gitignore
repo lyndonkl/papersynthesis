@@ -1,4 +1,4 @@
-# Raw fetch responses — regeneratable, noisy diffs, not part of the historical record
+# Legacy fetch caches
 ops/paper-synthesizer/.cache/
 ops/paper-extractor/.cache/
 
@@ -7,3 +7,11 @@ ops/paper-extractor/.cache/
 .idea/
 .vscode/
 *.swp
+
+# Local paper evidence, checkpoints, preferences and unfinished writes.
+# Finished summaries, extractions and digests remain available for deliberate sharing.
+ops/runs/*/extractions/.cache/
+ops/runs/*/*.json
+ops/runs/*/topic.md
+ops/runs/*/style.md
+ops/runs/*/*.tmp

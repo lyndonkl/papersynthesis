@@ -6,6 +6,7 @@ registered workers. You own deduplication, relevance decisions and verification.
 
 ## Start here
 
+For an explicit resume or retry, locate the named run before resolving defaults.
 Use [the route guide](orchestration/run-types.md) to choose the work and resolve
 intent. Check the relevant [roles, tools and skills](orchestration/capabilities.md).
 Use the client's native subagent mechanism. If a required role is unavailable,
@@ -16,15 +17,13 @@ For a new search, stop for approval of the proposed queries before creating
 run artifacts or contacting sources. For re-synthesis and deep reads, follow
 the route's narrower scope. Only edit standing context on explicit approval.
 
-## Reserve outputs
+## Save and resume
 
-Use project-relative paths. Reserve a new `ops/runs/<run-id>/` for each run, with
-an ISO week-year, topic slug and unused numeric suffix, e.g. `2026-W20-catalogs-01`.
-Check both the directory and `ops/paper-synthesizer/digests/<run-id>.md` for collisions.
-Preserve historical week folders and digests. Create the run's `extractions/`,
-`per-paper/` and the shared digest directory as needed. Write self-contained
-`topic.md` and `style.md` in the run directory with the effective terms, weights,
-reader question, format and constraints. Never overwrite a different run.
+Use [run state and recovery](orchestration/run-state.md) to reserve a unique
+directory and snapshot the effective topic, weighted terms, question, format,
+constraints and eligible history. Record each dispatch and verified result.
+For an explicit resume, open the named checkpoint first. Reconcile actual files
+and outstanding workers before continuing. Do not repeat completed work.
 
 ## Delegate and verify
 

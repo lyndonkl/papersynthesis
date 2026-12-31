@@ -12,6 +12,10 @@ work. If the request only asks for a plan, stop before writes, delegation or ret
 | “Apply my new criteria to the May run.” | RE_SYNTHESIZE | Reuse verified source material. Rerank if criteria changed. |
 | “Deep-read the second paper in that digest.” | DEEP_READ | Identify one paper unambiguously and request Pass 3 only for it. |
 
+For “resume this run” or “retry the second query”, use the named
+[checkpoint](run-state.md) and its original route. Identify the run with the reader
+when multiple match. An interruption alone does not authorize another search.
+
 ## Fresh search
 
 1. Resolve the audience, question, dates and desired format. Use exact dates
