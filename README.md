@@ -1,137 +1,96 @@
-# papersynthesis
+# Paper synthesis
 
-A weekly literature-scan project that produces a tight, layered digest of new biology + clinical + CS / ML research scoped to a keyword watchlist you control.
+Use Claude Code or local Codex to turn a research question into a digest with
+links back to individual papers and extraction notes. The main conversation
+coordinates three registered workers through [Markdown](orchestrator.md).
+You approve the search before it contacts any sources.
 
-A typical weekly run produces 1 digest, up to five supported themes, ≤25 papers worth your attention, direct links to the originals, plus per-paper structured extraction notes you can drill into. Filtered against bioRxiv, medRxiv, PubMed, and arXiv for the prior 7 days. Synthesized using layered reasoning (30K → 3K → 300 ft).
+## Set up once
 
-## Architecture (at a glance)
+Open **this repository** as your working folder. In the Codex desktop app
+choose Codex on this computer and make this the primary folder for a new chat.
+Adding it as a secondary folder does not automatically load its project
+instructions. See [OpenAI's project guide](https://learn.chatgpt.com/docs/projects?surface=app).
 
-The main conversation follows [orchestrator.md](orchestrator.md). It confirms
-intent, obtains search approval, coordinates three workers, ranks the complete
-candidate set with `paper-relevance-filter` and verifies results at every handoff.
+Use the [shared worker library](https://github.com/lyndonkl/claude) at plugin
+version **6.8.1** or a compatible later revision. Pick the setup for your app.
 
-| Worker | Output |
-| --- | --- |
-| `literature-scan-coach` | One query and window, four sources, one JSON response with records and diagnostics |
-| `paper-extractor` | One paper and requested reading pass, returning the verified notes path |
-| `paper-synthesizer` | One selected summary (Mode A) or the combined digest (Mode B) |
+### Claude Code
 
-## Run this yourself
+Install the library in Claude Code, or [refresh an existing installation](https://github.com/lyndonkl/claude/blob/main/docs/compatibility-and-upgrades.md#updating-an-installed-plugin).
 
-These steps assume you're starting from scratch on a new machine.
-
-### 1. Prerequisites
-
-- **Claude Code** installed and signed in. ([install instructions](https://docs.claude.com/en/docs/claude-code))
-- Git, with a GitHub account if you plan to clone over HTTPS.
-
-### 2. Install the agents and skills
-
-The pipeline depends on three agents and 13 skills that live in [`lyndonkl/claude`](https://github.com/lyndonkl/claude). Pick one of the three install paths.
-
-**Option A — Plugin install (recommended).** Provides the namespaced agents and skills in Claude Code:
-
-```bash
-# Inside any Claude Code session
+```text
 /plugin marketplace add lyndonkl/claude
-/plugin install thinking-frameworks-skills
+/plugin install thinking-frameworks-skills@thinking-frameworks-marketplace
 ```
 
-**Option B — Symlink (always-current with the source repo).** Useful if you want updates the moment you `git pull`:
+Start a fresh session here. [CLAUDE.md](CLAUDE.md) uses the registered
+plugin names. Direct installations use the bare names. If you prefer a manual
+install, use the library's [installation instructions](https://github.com/lyndonkl/claude#installation)
+and keep each skill's resources with it.
 
-```bash
-git clone https://github.com/lyndonkl/claude.git ~/Documents/Projects/claude
-mkdir -p ~/.claude/agents ~/.claude/skills
+### Codex
 
-# Agents
-for a in literature-scan-coach paper-extractor paper-synthesizer; do
-  ln -sf ~/Documents/Projects/claude/agents/$a.md ~/.claude/agents/$a.md
-done
+Enable the library's skills in the parent chat. If the plugin already provides
+them, keep that installation. Install or refresh the three **native TOML files**
+from the [library's Codex agents](https://github.com/lyndonkl/claude/tree/main/.codex/agents)
+in `~/.codex/agents/` for personal use or `.codex/agents/` here for this project.
+Check existing same-name files for customizations before replacing them.
+A skills plugin update alone does not refresh copied TOMLs.
 
-# Skills (symlink the whole skills directory in one shot, or pick a subset)
-ln -sf ~/Documents/Projects/claude/skills/* ~/.claude/skills/
-```
+| Worker | Codex file | Assignment |
+| --- | --- | --- |
+| `literature-scan-coach` | `literature-scan-coach.toml` | One approved query and date span across bioRxiv, medRxiv, PubMed and arXiv |
+| `paper-extractor` | `paper-extractor.toml` | One paper through its requested reading pass |
+| `paper-synthesizer` | `paper-synthesizer.toml` | One summary (Mode A) or a combined digest (Mode B) |
 
-**Option C — Copy (manual).** Simplest, but you'll need to re-copy after upstream changes:
+Open a fresh chat so [AGENTS.md](AGENTS.md) applies. See the
+[native installation guide](https://github.com/lyndonkl/claude/blob/main/docs/codex-agents.md#installation)
+and [role and skill checklist](orchestration/capabilities.md). Both apps keep
+coordination in the main chat. No fourth agent or scheduler is required.
 
-```bash
-git clone https://github.com/lyndonkl/claude.git
-cd claude
-cp -rf agents/* ~/.claude/agents/
-cp -rf skills/* ~/.claude/skills/
-```
+For the underlying formats, see [Codex custom agents](https://learn.chatgpt.com/docs/agent-configuration/subagents?surface=app),
+[Codex skills](https://learn.chatgpt.com/docs/build-skills),
+[Claude subagents](https://code.claude.com/docs/en/sub-agents)
+and [Claude skills](https://code.claude.com/docs/en/skills).
 
-For a plugin install, check the namespaced roles and skills in a fresh Claude Code session. For a direct installation, verify the files with:
+## First run
 
-```bash
-ls ~/.claude/agents/ | grep -E "literature-scan-coach|paper-extractor|paper-synthesizer"
-ls ~/.claude/skills/ | grep -E "paper-three-pass-extraction|fetch-arxiv-recent"
-```
+To check setup without contacting providers, ask “Check the registered paper
+roles and skill availability in this chat. Don't start a search or write files.”
+If instructions were not loaded, use the [kickoff](prompts/kickoff.md).
 
-You should see all three agents and the two named skills.
+Try “Compare library catalog search interfaces over the last six weeks.
+Tell me which approaches have been evaluated with readers.” Review the exact
+terms, dates and sources before you approve. The coordinator splits long
+searches into smaller windows, deduplicates papers and ranks the complete
+candidate set. The default budget is 25 selected papers. You can see what was
+held for review, excluded or affected by incomplete coverage.
 
-### 3. Clone this project
+For recurring requests, add terms under `## keywords` in the
+[watchlist](shared-context/watchlist.md). The commented examples are inactive.
+Review the [categories](shared-context/source-registry.md),
+[criteria](shared-context/relevance-criteria.md) and
+[style](shared-context/synthesis-style.md) when you want to change defaults.
+Runs start on request. See [other requests](prompts/README.md) and
+[how the five routes differ](orchestration/run-types.md).
 
-```bash
-git clone https://github.com/lyndonkl/papersynthesis.git
-cd papersynthesis
-```
+## Find or resume a run
 
-### 4. Configure
+- Read the digest at `ops/paper-synthesizer/digests/<run-id>.md`.
+- Look under `ops/runs/<run-id>/` for `papers.md`, `per-paper/` summaries,
+  `extractions/<week_tag>/` notes, topic and style snapshots, and
+  [local JSON checkpoints](orchestration/run-state.md).
+- Ask “Resume <run-id> from the last verified step” or “Re-synthesize <run-id>
+  using the revised criteria.” A changed selection gets a new run ID.
+- Older week folders stay readable. A historical digest alone cannot recreate
+  every candidate or source failure. Keep the run folder on the machine where
+  you plan to resume. Git ignores checkpoints, snapshots and PDF caches.
+  Review the remaining files before sharing them.
 
-Four files live under `shared-context/`. You **must** edit at least the watchlist; the others have sensible defaults you can tune later.
-
-```
-shared-context/watchlist.md          # required: your keyword watchlist
-shared-context/source-registry.md     # the four source endpoints + arXiv category list
-shared-context/relevance-criteria.md  # keep / drop rules
-shared-context/synthesis-style.md     # how the layered digest is rendered
-```
-
-Open `shared-context/watchlist.md` and replace the placeholder keywords with topics you actually want to track. Single keywords match with word boundaries; multi-word phrases match as contiguous substrings; weights are optional (`keyword :: 0.8`).
-
-If your interests are CS / ML-leaning, skim the arXiv category list in `source-registry.md` (default is `cs.LG, cs.CL, cs.CV, cs.AI, cs.NE, stat.ML`) and adjust if your watchlist drifts (e.g., add `q-bio.QM` for computational biology).
-
-### 5. Run the weekly digest
-
-Always start Claude Code from inside the project root so the working directory matches the orchestrator's relative paths:
-
-```bash
-cd papersynthesis    # from wherever you cloned it
-claude
-```
-
-Give the main conversation [the kickoff](prompts/kickoff.md) with your
-request. Review the queries before search. Inspect the resulting digest at
-`ops/paper-synthesizer/digests/<run-id>.md` and the notes, per-paper summaries
-and kept/dropped list under `ops/runs/<run-id>/`. Older week folders remain intact.
-
-### 6. Other run types
-
-The kickoff prompt is the only one you need. After it hands the session over to the orchestrator contract, describe what you want in plain English:
-
-- "Run the weekly paper digest." → WEEKLY
-- "Catch me up on the last 3 weeks." → CATCH_UP (oldest-first; non-negotiable)
-- "What's new on diffusion models in the last 14 days?" → ON_DEMAND
-- "Re-run last week from saved records. I just edited the relevance criteria." → RE_SYNTHESIZE
-- "Deep-read the Smith et al. paper from week 19." → DEEP_READ
-
-The orchestrator detects intent and routes the pipeline accordingly.
-
----
-
-## Where to learn more
-
-- `orchestrator.md` — workflow, decisions and project paths
-- `design-decisions.md` — why this project is shaped the way it is (sources, cadence and workload limits)
-- `prompts/README.md` — the prompt menu + how to use them
-- `shared-context/synthesis-style.md` — the rendering rules the synthesizer follows; edit this to change the digest's voice
-- [`lyndonkl/claude`](https://github.com/lyndonkl/claude) — the agents + skills source repo; agent files document each pipeline stage in detail
-
----
+Read the [design decisions](design-decisions.md) or walk through the
+[acceptance scenarios](validation.md) in a separate test folder.
 
 ## Recent digests
 
-<!-- the agent appends one line here per run, newest first -->
-
-_(none yet)_
+<!-- Keep one entry per regular digest, newest first. On-demand reports stay out of this list. -->

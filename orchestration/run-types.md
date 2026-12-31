@@ -16,6 +16,15 @@ For “resume this run” or “retry the second query”, use the named
 [checkpoint](run-state.md) and its original route. Identify the run with the reader
 when multiple match. An interruption alone does not authorize another search.
 
+## Read older preferences
+
+Preserve the reader's topics, weights, criteria and voice. For operational details,
+the active workflow and registered roles take precedence over older examples.
+Use the last four eligible preceding digests for history and
+`ops/runs/<run-id>/papers.md` for the new papers list. Old week-based paths,
+altitude headings and source access examples do not define new outputs or grant
+tool access.
+
 ## Fresh search
 
 1. Resolve the audience, question, dates and desired format. Use exact dates
