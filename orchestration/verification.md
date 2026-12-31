@@ -8,7 +8,7 @@ the expected destination and paper identity before accepting any file.
 - **Search** — check the [search response and coverage](search-and-extraction.md).
   Retain source-specific warnings and errors even if all records are duplicates.
 - **Extraction** — require a nonempty Markdown file with parseable YAML, matching
-  `paper_id` and the requested passes in `passes_completed`. Check the corresponding
+  `paper_id`, source version and the requested passes in `passes_completed`. Check the corresponding
   sections, including earlier passes. A valid deeper extraction satisfies an earlier
   request. From Pass 2 require a boolean `full_text_available` and evidence limits.
 - **Mode A** — require matching `paper_id`, `mode: a`, `status: complete`, Headline,
@@ -17,7 +17,7 @@ the expected destination and paper identity before accepting any file.
   Outliers. Match `kept_count`, `dropped_count`, `cluster_count` and
   `prior_digests_referenced` to the verified inputs and actual sections. Each KEEP
   appears once across themes and outliers. Verify the kept and dropped lists, links,
-  one context line per summary for this digest, and exactly one matching README
+  one `<!-- digest: {digest_path} -->` context line per summary for this digest, and exactly one matching README
   entry when requested. Check that prior content survived. An empty run needs
   explicit empty sections. Never invent clusters to meet a target.
 

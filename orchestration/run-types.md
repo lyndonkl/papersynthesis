@@ -12,6 +12,10 @@ work. If the request only asks for a plan, stop before writes, delegation or ret
 | “Apply my new criteria to the May run.” | RE_SYNTHESIZE | Reuse verified source material. Rerank if criteria changed. |
 | “Deep-read the second paper in that digest.” | DEEP_READ | Identify one paper unambiguously and request Pass 3 only for it. |
 
+For “resume this run” or “retry the second query”, use the named
+[checkpoint](run-state.md) and its original route. Identify the run with the reader
+when multiple match. An interruption alone does not authorize another search.
+
 ## Fresh search
 
 1. Resolve the audience, question, dates and desired format. Use exact dates
@@ -19,7 +23,7 @@ work. If the request only asks for a plan, stop before writes, delegation or ret
    from the window's last date using the ISO week-year. Confirm an unclear time
    zone or the difference between one long report and several weekly reports.
 2. Read the four files under `shared-context/`. Take active terms from the
-   `## keywords` section of `watchlist.md`. Skip comments, examples and blank
+   `## keywords` section of `watchlist.md`. Stop at the divider or next heading. Skip comments, examples and blank
    lines. Expand `|` alternatives, strip inline comments and parse `:: weight`
    separately from literal terms. When there are no active terms, get a topic.
    A supplied one-off topic replaces or narrows the defaults as requested.
