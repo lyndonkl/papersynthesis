@@ -110,7 +110,8 @@ In `selection_and_coverage`, supply an XML-escaped JSON object with the exact
 selected IDs, confirmation that ranking finished, usable coverage and gaps,
 and the allowed historical digest paths (including verified legacy entries).
 Keep this context separate from the worker's named inputs. Do not dispatch
-when no search had usable coverage. An empty verified selection is valid.
+when no search had usable coverage. For re-synthesis, use the original run's
+verified coverage, even though this run has no new searches. An empty verified selection is valid.
 
 ```xml
 <task>

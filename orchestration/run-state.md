@@ -28,7 +28,7 @@ known records, describe the gaps and apply the filter's uncertainty rules.
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 1, "generation": 1,
   "run_id": "2026-W20-library-catalogs-01",
   "week_tag": "2026-W20",
   "mode": "ON_DEMAND",
@@ -91,7 +91,16 @@ known records, describe the gaps and apply the filter's uncertainty rules.
 
 ## Advance safely
 
-1. Record dispatch before launching a worker. Verify each return, then persist the result and update dependent entries. Replace each changed JSON file through a validated sibling temporary file and rename. Write `run.json` last and read back the checkpoint. Pause on any write or validation failure. Files can disagree after interruption, even when each file is valid.
+1. For each checkpoint, increment the generation. First record an intent event
+   in diagnostics with the generation, affected IDs, attempt and paths. Checkpoint
+   dispatch before launching a worker. After verification, checkpoint the result.
+   Replace each changed JSON file using a validated sibling temporary file and
+   rename. Log a prepared event with the same generation, then write `run.json`
+   last and read back the checkpoint. Pause on a failed write or validation.
+   A newer diagnostics generation than `run.json` signals an interrupted write.
+   Reconcile it against the accepted envelopes and verified files before proceeding.
+   Rebuild derived decisions and counts only from known inputs. If the source
+   of truth is ambiguous, pause and report the affected IDs.
 2. Lane status moves from `pending` to `running` to the envelope status. A missing or invalid response is `failed` with a diagnostic. Only `complete` and `partial` lanes contribute records. Pause on `invalid_input` for correction. After all lanes settle, coverage is `complete` if all completed, `partial` if some coverage is usable but incomplete, or `failed` if none is usable. Stop on failed coverage. Only complete coverage with zero records establishes no matches.
 3. Run phase tracks the earliest unfinished step. Use `search → pass_1 → rank → pass_2 → mode_a → mode_b → complete` for a digest. Pass 1 may overlap search. After ranking, start Mode A for each verified Pass 2 while the other papers progress. Paper status tracks the last verified milestone. Move from `pending` to `pass_1`, then rank once all queries and Pass 1 attempts settle. Save scores, rationale and the decision. DROP becomes `dropped`, REVIEW becomes `review`, KEEP becomes `kept` and can advance to `pass_2` then `mode_a`. Use `failed` with the last good path and diagnostic for a failed paper. Never count it as a DROP.
 4. Before Mode B, reconcile the exact IDs in `per-paper/` against verified KEEP summaries. Pause on missing, stale or duplicate inputs. Use run status `running`, `paused`, `failed` or `complete`. Mark complete only after [all required outputs](verification.md) pass. Keep coverage separate and disclose gaps even after successful writing.
@@ -101,9 +110,20 @@ Paths in diagnostics identify the project artifact, never a credential-bearing U
 A completed run may still have partial retrieval coverage. Disclose it in both the
 digest and the final report.
 
+## Reusing older notes
+
+Reconstruct the normalized record from the original search result or verified
+metadata. Preserve the exact ID and version, ordered authors, source, title, URL
+and ISO date. Supply `abstract: null` when absent. For PubMed, a verified numeric
+`PMID:` or legacy `pmid:` prefix yields the same slug. For an unsupported DOI-only
+identifier, do not invent a PMID. Resolve an alias from a trusted record or pause.
+Record provenance, never edit an old ID in place. Reuse only matching notes with
+verified version evidence. If a new ID or revision requires fresh extraction, use
+a new destination. Report missing data before requesting new retrieval.
+
 ## Resume or start a new run
 
 - **Resume** the named run with a single active coordinator. Confirm the stored ID, schema, scope and approvals. Use the frozen inputs and prior records, even if defaults or later digests changed. Pause if approval cannot be established. Reconcile running tasks before relaunching. Rebuild missing registry entries from verified lane results, then check files against identities, passes, decisions and paths. Adopt verified writes that landed before an interruption. Retry only unfinished work under the same inputs. Reconcile Mode B's pending steps by digest path, preserving existing closers and README entries. Stop on ambiguous ownership or corrupt state. Never guess that an interrupted operation succeeded.
-- **Retry a search** using the exact lane query, dates and categories before ranking. Preserve previous attempts in diagnostics. Recompute deduplication and matches from accepted results. If the search changes an already ranked set, use a new linked run and rank afresh. Changed inputs, new searches beyond approval and completed-run revisions also need fresh IDs and applicable approval.
+- **Retry a search** using the exact lane query, dates and categories before ranking. Preserve previous attempts in diagnostics. Keep a last usable result in `queries.json` until its replacement validates. Track a pending retry separately in diagnostics. A failed retry leaves the original result and a visible coverage warning. Recompute deduplication and matches from accepted results. Wait for any in-flight extraction of a displaced record. Quarantine stale paths in diagnostics and exclude them from the active selection. Never reuse a pass for a different version. If a recovered inspection or new search changes an already ranked set, use a new linked run and rank afresh. Changed inputs, new searches beyond approval and completed-run revisions also need fresh IDs and applicable approval.
 - **Re-synthesize** under a fresh ID with `parent_run_id` pointing to the source. Use `approved_queries: []` and `queries.json` set to `{}` for no-search routes. Preserve source coverage and evidence links. For a style-only change, reuse the verified decisions and dropped list. For changed criteria, rank the original full candidate set with the original prior history and verified Pass 1 notes. Reuse compatible Pass 2 notes for the new KEEPs. Copy verified source notes to the new extraction paths before writing or reusing a pass. Leave required additional retrieval paused until authorized. Rebuild summaries in the new directory. Never treat legacy summaries as search results or assume a raw response cache exists. If evidence is missing, identify the gap before requesting any new retrieval.
 - **Deep read** only the requested paper. Use `pass_3 → complete` and `coverage: "not_applicable"` for this no-search route. Copy a verified prior or legacy extraction into the expected run-local path. For a new record, supply the verified normalized record to the extractor. Complete missing earlier passes in order, then finish at paper status `pass_3` without a digest. Set unrelated fields to null when unavailable and keep append_to_recent_digests false. For a legacy source without a run ID, store its verified relative path in diagnostics.

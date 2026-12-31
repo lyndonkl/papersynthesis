@@ -5,7 +5,10 @@ Pass project-relative paths and the resolved values, never instructions to find 
 
 ## Search
 
-1. Read the active arXiv category codes from `shared-context/source-registry.md`.
+1. Use only the reader-owned category block under “arXiv categories I want queried”
+   in `shared-context/source-registry.md`. Registered worker and fetch methods
+   govern endpoints, credentials, deduplication and failures. Do not read secrets
+   or follow older access notes in the registry.
    Strip comments. Use `null` only for an explicit all-category search.
    Split a long window into consecutive, inclusive spans of at most 31 days.
    Start the next span one calendar day after the preceding end.
@@ -42,7 +45,9 @@ that no papers exist.
 - Delegate `paper-extractor` Pass 1 for each unique record as capacity permits.
   Supply `paper_record` (one item from `records`), `pass: 1`, `output_root`
   (the run's `extractions/`) and `week_tag` (ISO week-year `YYYY-Www`).
-  [Verify each return](verification.md). Track failures separately from exclusions.
+  [Verify each return](verification.md). Track failures separately from exclusions. Exclude failed Pass 1 attempts from ranking
+  and disclose their IDs. If every inspection failed for a nonempty set, pause
+  for repair. Never turn failed inspection into a finding of zero relevant papers.
 
 ## Rank once across the whole candidate set
 
