@@ -20,6 +20,12 @@ all `*.md` in this run's `per-paper/` with the expected IDs, one summary per KEE
 Stop for missing, extra, duplicate or incomplete files. A legitimately empty selection
 has an empty directory and zero themes.
 
+Use the [Mode B template](delegation.md) to supply verified membership, coverage
+and a fixed historical selection. Include only completed preceding digests,
+checking title, identities, week and evidence links for legacy files without a
+status. Exclude later weeks, the current run, and revisions of this same selection.
+Pass an explicit empty list when no prior digest qualifies. Report history gaps.
+
 Delegate **once** with these project-relative paths and values.
 
 | Parameter | Value |
