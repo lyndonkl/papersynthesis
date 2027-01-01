@@ -15,6 +15,8 @@ append_to_recent_digests: false
 
 [Blank template](#a-template-for-a-blank-system-prompt) · [Domain knowledge](#extract-the-domain-knowledge) · [Instruction types](#choose-the-right-kind-of-instruction) · [Skills](#decide-which-procedures-need-skills) · [Delegation](#split-the-instructions-across-agents-and-steps) · [Research notes](#research-notes)
 
+[Prose, logic and structured data](#prose-logical-rules-and-structured-data) · [Contrastive examples](#choose-examples-that-test-what-the-agent-noticed) · [How models use tags](#what-happens-inside-the-model-when-it-reads-a-tag) · [Compare prompts](#test-whether-structure-helps-your-agent)
+
 ## Headline
 
 Name the decision the agent may make, the source for each fact and the point at which it must stop. Test cases that differ by one fact, such as a return on day 30 or day 31. Most of the 25 preprints concern coding agents, and the search had gaps outside arXiv.
@@ -503,6 +505,200 @@ Stop when [successful outcome or defined unresolved state].
 [Boundary case and expected output]
 [Exception or missing evidence and expected output]
 ```
+
+---
+
+#### Prose, logical rules and structured data
+
+Start by writing down the decision a person has to make. Then choose a form for each part of it. At Northline, the phrase “on sale” is a problem of meaning. Whether day 30 counts is a problem of logic. Whether the order service returned a Boolean is a problem of data validation. A prompt can address all three in a few lines.
+
+```text
+A sale price tells you what the caller paid. Only the order's
+final_sale field tells you whether the final-sale restriction applies.
+
+For a standard return, use the record for the selected order line.
+Check that final_sale is a Boolean and days_since_delivery is a
+nonnegative integer. If either check fails, follow the lookup failure
+procedure. Apply the eligibility rule only to a valid record.
+```
+
+The first sentence earns its place because it explains a distinction that a reader could easily miss. If the service already returns the day count, the agent has little use for a paragraph about subtracting calendar dates.
+
+The examples below continue the fictional returns desk. The linked studies are additional references for these questions. They leave the original 25-paper selection unchanged.
+
+##### How much space does each format take?
+
+Here is the same item described five ways. I counted the exact strings with `tiktoken` 0.12.0 and its `o200k_base` encoding. The count excludes chat wrappers, instructions and any trailing newline. In the Markdown row, each `\n` denotes one line break.
+
+| Representation | Text sent to the model | Tokens |
+|---|---|---:|
+| English | `Line L17 was delivered 30 days ago and was not marked final sale.` | 16 |
+| Markdown | `- line_id: L17\n- final_sale: false\n- days_since_delivery: 30` | 20 |
+| Compact JSON | `{"line_id":"L17","final_sale":false,"days_since_delivery":30}` | 18 |
+| XML with attributes | `<line line_id="L17" final_sale="false" days_since_delivery="30"/>` | 19 |
+| XML with child elements | `<line><line_id>L17</line_id><final_sale>false</final_sale><days_since_delivery>30</days_since_delivery></line>` | 30 |
+
+English is shortest here. JSON keeps the exact field names and distinguishes the Boolean `false` from the string `"false"`. XML attributes need a convention for interpreting those strings. The counts depend on the wording, data and tokenizer. They say nothing about which version the model will use correctly.
+
+**A JSON record supplies values. A JSON Schema describes which records are acceptable.** For example, this schema takes 49 additional tokens if you paste this exact line into the prompt.
+
+```json
+{"type":"object","properties":{"line_id":{"type":"string"},"final_sale":{"type":"boolean"},"days_since_delivery":{"type":"integer","minimum":0}},"required":["line_id","final_sale","days_since_delivery"]}
+```
+
+I validated the example with that schema. Removing `final_sale` failed validation. Changing `L17` to `L18` passed. The second record has the right shape and describes the wrong lamp. Have the application check the returned identifier against the selected one. Pasting a schema into a message gives the model a description. Enforcing it requires a validator or a generation interface that enforces the supported constraints.
+
+##### Which representation helped models make decisions?
+
+[Ghazarian and colleagues, TOD-ProcBench, Table 1](https://arxiv.org/pdf/2511.15976#page=6) tested a close analogue to a support desk. Given a conversation, six model versions had to find the applicable instruction and predict the next action. The authors expressed the procedures as nested if–then rules, flat if–then rules that combined conditions with AND, or JSON mappings between conditions and actions.
+
+With one instruction to select, nested rules scored highest for three models, flat rules for two and JSON for one. Even two releases of Claude 3.5 Sonnet differed. These are rankings in one experiment. They give little reason to expect a large advantage from reformatting a working procedure. For Claude 3.7 Sonnet, the instruction was correct about 83% of the time, but the instruction **and** the action were both correct only about 39% of the time. Check the rule it selected and the action it took separately.
+
+A second study found a reversal between JSON and Markdown. On multiple-choice questions in MMLU, [He and colleagues, Table 1](https://arxiv.org/pdf/2411.10541#page=3) reported 59.7% for JSON and 50.0% for Markdown on GPT-3.5-turbo-0613. GPT-4-1106-preview scored 73.9% for JSON and 81.2% for Markdown. The researchers tested specific prompt templates on older models. These scores cannot pick a format for your voice agent.
+
+#### Write the decision in plain English and check the logic
+
+Suppose you write “The item qualifies if it wasn’t marked final sale and the caller is still within the return window or calls on the last day.” A reader could reasonably take the last day as an exception to the final-sale restriction.
+
+Write down what has to be true on the last day. Here’s a version you can paste into step 4 of Northline’s procedure.
+
+```text
+The caller may request a standard return today if both conditions hold.
+- The order record says the item was not marked final sale.
+- Today is either before day 30 or exactly day 30.
+
+If the item was marked final sale, explain that restriction even
+if the window has also closed. Otherwise, if more than 30 days have
+passed, explain that the window has closed.
+```
+
+Translate each condition into a test using the field names the agent receives. The parentheses show which alternatives share a requirement.
+
+```text
+eligible = (NOT final_sale) AND
+           (days_since_delivery < 30 OR days_since_delivery = 30)
+```
+
+Now change the grouping so that the last day stands on its own. This version contains a bug.
+
+```text
+eligible = (NOT final_sale AND days_since_delivery < 30)
+           OR days_since_delivery = 30
+```
+
+Try a final-sale lamp on day 30. The second expression makes it eligible because the last test succeeds on its own. You can show that case to the returns manager before you try either prompt on a model.
+
+Once you’ve settled the boundary, shorten the instruction and preserve the order in which the agent explains a refusal.
+
+```text
+IF (NOT final_sale) AND (days_since_delivery <= 30)
+    Explain how to request a return today.
+ELSE IF final_sale
+    Explain the final-sale restriction.
+ELSE
+    Explain that the return window has closed.
+```
+
+Keep steps 1 through 3. Identify one item and resolve any report of damage before calling `read_return_facts`. Arrival damage goes straight to the Returns team for review. For a standard return, apply the expression only after validating both fields for the selected item. A missing `final_sale` leaves the answer unknown. Retry an incomplete read once, then refer the caller to Customer Support if the field is still missing.
+
+##### Do the operators improve accuracy?
+
+[Mishra and colleagues, Tables 4, 6 and 7](https://aclanthology.org/2023.emnlp-main.939.pdf#page=6) compared English and pseudocode instructions across 132 tasks. In zero-shot classification, the four BLOOM and CodeGen models gained about 7–16 weighted F1 points with pseudocode. The prompts included function names, arguments, comments and explicit steps. Removing comments and changing the function description also affected performance. The experiment gives evidence for the whole format on those models. It does not isolate the effect of writing `AND` instead of “and”.
+
+Use the expression to check the policy with a domain expert. If the inputs are typed and the decision must be exact, run the condition in code and give the agent the result and reason. The language task is still substantial. The agent must understand what the caller means, ask for missing details and explain the result.
+
+For a long workflow, you can also choose **which rules the agent sees**. In the [Arbor study, §4](https://arxiv.org/pdf/2602.14643#page=6), a single prompt contained a 449-node decision tree in JSON. A second system tracked the current node, supplied its outgoing choices and separated the decision from writing the reply. Across the tested configurations, average agreement with the annotated next node rose from 58.8% to 88.2%. The authors evaluated 174 turns from 20 written triage conversations, with one accepted path per turn. Several design changes were bundled together. The study measured agreement with a workflow. It didn’t measure clinical outcomes.
+
+For Northline, if the caller hasn’t identified the item, show the agent the matching order lines and the instruction to ask which one. The rules for shipping an eligible return can wait.
+
+#### Choose examples that test what the agent noticed
+
+The day 30 and day 31 rows above form a **minimal contrastive pair**. One fact changes, and the correct decision changes with it. Here are two more pairs for the fictional Northline order. Decide what you expect to change before writing the replies.
+
+**Change the next action.** Compare “Can I return the lamp?” with “Can I return the blue lamp?” Both lamps are in the order. In the first case, the agent should ask which lamp and wait. In the second, it should call `read_return_facts("L17")`. Check the call log. An agent could ask the right question after already reading both records.
+
+**Keep the decision fixed.** Compare “Can I return the blue lamp?” with “Can I return the blue lamp I bought on sale?” Give both calls the same record, with `final_sale` false on day 12. Both should lead to the same lookup and an eligible decision. This is an invariance test. [Ribeiro and colleagues’ CheckList](https://aclanthology.org/2020.acl-main.442/) also describes directional tests, where a change should move the result in a predictable direction.
+
+**Keep this trial out of the prompt.** “The box arrived damaged, but the white lamp is fine. I don’t want it. Can I return it?” Expect a standard lookup for `L18`. An agent that sends every mention of “damaged” to Returns would send this caller to the wrong team.
+
+There’s some evidence for putting close pairs in a prompt. [Fan and colleagues](https://arxiv.org/pdf/2312.07476#page=4) gave GPT-3.5-turbo eight IMDb examples. Randomly selected pairs with minimal edits that reversed sentiment yielded 91.4% accuracy on Amazon reviews, compared with 86.6% for ordinary random examples. On IMDb the figures were 95.4% and 95.6%. Each strategy was evaluated on 500 examples per dataset. The authors suggest that pairs help isolate relevant cues. The scores alone can’t establish that explanation or tell us whether pairs improve Northline’s tool choices.
+
+**Compare two answers to the same input.** Keep the caller and order fixed. Show an incorrect conclusion, the fact it overlooks and a correction.
+
+```text
+Caller says “I bought the blue lamp on sale.” The record says
+final_sale=false and days_since_delivery=12.
+
+Incorrect conclusion — The discount makes the item ineligible.
+Error — The caller described the price. The order field settles
+whether a final-sale restriction applies.
+Correct reply — You can request a return today. Select Return
+next to the blue lamp in your order history.
+```
+
+[Chia and colleagues, Table 1](https://arxiv.org/pdf/2311.09277#page=4) tested this second kind of contrast on reasoning tasks. With four demonstrations on GPT-3.5-Turbo-0301, adding invalid explanations alongside correct ones raised GSM8K math accuracy from 69.2% to 76.0% in the invalid-reasoning condition. The prompts also grew longer. In a voice system, keep the incorrect response in an internal evaluation first. Only add it to the prompt if it helps on held-out cases without causing the agent to repeat the error aloud.
+
+#### What happens inside the model when it reads a tag?
+
+The research supports part of the idea. A model can collect information at particular positions and use it later. **There is no established rule that the first half of a model pools the text inside each XML element and the second half classifies it.** Three experiments help explain where that intuition comes from.
+
+**1. A label can carry information about the example before it.** Imagine a few-shot prompt containing the line “The lamp arrived cracked → REVIEW”. At the position of `REVIEW`, a causal language model has already seen the sentence. Its internal representation there can depend on both the word and the preceding example.
+
+[Wang and colleagues, Figures 4 and 5](https://aclanthology.org/2023.emnlp-main.609/) tested classification with GPT-2 XL and GPT-J. They blocked the positions of example labels from attending to earlier text. Doing so in the first five layers changed predictions much more than doing so in the last five. In middle and later layers, attention from the prediction position to the labels correlated with which class the model chose. These models had 48 and 28 layers in total. The experiment concerned class labels such as sentiment words, and the comparison used five layers at either end.
+
+**2. A closing symbol can carry information about an expression.** [Chen, Yan and Pan, §4.2–4.3](https://arxiv.org/html/2601.04260v1) gave Qwen3 models Boolean problems. To see which positions affected the answer, they changed one fact, then copied an internal value from the original run into the changed run at one position and layer at a time. They measured how much the prediction shifted back.
+
+In one example, the strongest effect moved from a truth value to a closing parenthesis and then to the position where the model had to answer. The original facts still influenced later layers. This is evidence that a boundary can carry useful information while the model retains access to individual facts. It leaves open what happens at `</order>` in a customer conversation.
+
+**3. The name of a tag can affect how a model uses later text.** [Yuan and colleagues, Figure 2](https://arxiv.org/pdf/2612.50702#page=6) studied a special case. They replayed a previous turn with fixed notes inside a model’s native reasoning tags and asked for values from those notes. They blocked attention to the tags while preserving token positions. On Granite-4.2-3B, recall was 100% when the tags were hidden only while reading the prompt and 22.5% when hidden only while writing the reply. In the two models examined closely, hiding tags in the first half of the layers recovered much of the lost recall.
+
+That last finding is close to the proposed halfway split. It shows **when a particular tag affected recall**. It doesn’t show that the text inside every XML block becomes a single summary or that classification starts halfway through. “Reading the prompt” and “generating the reply” also describe different passes through a model. Each pass uses the full stack of layers.
+
+##### When is XML worth trying?
+
+Try it when the model must connect an assertion to a specific passage. [Nguyen and colleagues, Table 10 and §5.5](https://arxiv.org/pdf/2503.02003#page=10) asked models to repeat a question, tag facts and mark corresponding facts when answering. Over 17 benchmarks, two models and five runs, the authors reported mean accuracy of 85.41% with ordinary chain-of-thought prompting, 85.93% with repetition alone and 87.24% with the full method. The intervention included selecting facts and referring back to them. The study did not test simply wrapping an entire policy in a pair of tags.
+
+For Northline, the comparable design is to make a claim traceable to a particular record. Here is an illustrative handoff between a worker and the agent that speaks to the caller. The speaking agent has already matched “blue lamp” to L17.
+
+```xml
+<caller_statement>I bought the blue lamp on sale.</caller_statement>
+<requested_line_id>L17</requested_line_id>
+<order_line id="L17">
+  <description>blue desk lamp</description>
+  <final_sale>false</final_sale>
+  <days_since_delivery>30</days_since_delivery>
+</order_line>
+```
+
+Give the worker an instruction that uses the distinction you’ve marked.
+
+```text
+Check the order line ID against the requested line ID. If they
+differ, report the mismatch and stop. If either required field is
+missing, report an incomplete record and stop.
+For a standard return, use the order line to apply the policy.
+Return the decision, the line ID and the two field values supporting
+it. The caller's statement about price cannot establish final sale.
+```
+
+The application can check those fields before the speaking agent answers. If the order service already provides JSON, keep the JSON and try the same instruction. The useful question is whether the worker uses the right source when two pieces of text suggest different answers.
+
+#### Test whether structure helps your agent
+
+Start with a failure you can reproduce. Suppose the agent sometimes denies a return because it hears “on sale”. Build four versions with the same underlying policy.
+
+| Version | How you present the evidence | How you specify the decision |
+|---|---|---|
+| A | Plain text with named fields | Two conditions in English |
+| B | XML with the same names and values | The same two conditions in English |
+| C | The same plain text as A | The equivalent Boolean rule |
+| D | The same XML as B | The same Boolean rule as C |
+
+Compare A with B and C with D to measure the effect of markup. Compare A with C and B with D to measure the effect of rule wording. If XML helps only with the Boolean rule, record that interaction. Comparing A with D alone would leave the reason for the improvement unclear.
+
+Then test the examples separately. Replace two ordinary examples with a contrastive pair at the same example count. Reserve unseen pairs with different products and phrasing. Vary example order and run each case more than once using the same model version, settings, available tools and simulated records.
+
+Score a pair as correct only when **both** decisions and required tool actions are correct. An agent that rejects every return gets one of the day 30 and day 31 cases right and fails the pair. Track skipped lookups, unnecessary calls, wrong item IDs, unsupported approvals, total tokens and time to the first useful spoken response. A successful run on a transcript still leaves speech recognition and interruptions to test on audio.
 
 ---
 
